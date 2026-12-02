@@ -18,7 +18,7 @@ import { EffectFlock } from "@opencode/util/effect-flock"
 import { Heap } from "./heap"
 import { CpuProfile } from "./cpu-profile"
 import { ShutdownDeadline } from "./shutdown-deadline"
-import { configureRuneLocalFetch, runeLocalOnly } from "./rune-local"
+import { configureRuneLocalFetch, runeRestricted } from "./rune-local"
 
 configureRuneLocalFetch()
 
@@ -165,7 +165,7 @@ Effect.gen(function* () {
   ),
   Effect.provide(
     Observability.layer({
-      endpoint: runeLocalOnly ? undefined : process.env.OTEL_EXPORTER_OTLP_ENDPOINT,
+      endpoint: runeRestricted ? undefined : process.env.OTEL_EXPORTER_OTLP_ENDPOINT,
       headers: process.env.OTEL_EXPORTER_OTLP_HEADERS,
       client: process.env.OPENCODE_CLIENT ?? OPENCODE_ARTIFACT,
       version: OPENCODE_VERSION,

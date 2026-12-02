@@ -311,6 +311,7 @@ const layer = Layer.effect(
         const value = yield* read()
         const requested = value.data.defaultModel
         const model = requested && value.byProvider.get(requested.providerID)?.get(requested.modelID)
+        if (process.env.OPENCODE_RUNE_RESTRICT_NETWORK === "1") return model?.enabled ? model : undefined
         return model?.enabled ? model : value.available.find(supportsText)
       }),
       small: Effect.fn("Model.small")(function* (providerID) {

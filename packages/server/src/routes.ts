@@ -195,6 +195,9 @@ function makeRoutes(
     Global.node.replace(Global.layerWith(options.config?.directory ? { config: options.config.directory } : {})),
     Config.node.replace(
       Config.configured({
+        system: options.config?.system,
+        global: options.config?.global,
+        restrictNetwork: options.config?.restrictNetwork,
         project: options.config?.project,
         claude: options.config?.claude,
         file: options.config?.file,

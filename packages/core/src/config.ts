@@ -75,6 +75,7 @@ export interface Interface {
 }
 
 export const Options = Schema.Struct({
+  restrictNetwork: Schema.optional(Schema.Boolean),
   project: Schema.optional(Schema.Boolean),
   // false skips the system and global config dirs, ~/.claude, and ~/.agents;
   // wellknown, file, and content entries still load.
@@ -375,7 +376,19 @@ export const layer = (options?: Options) =>
           Effect.orDie,
           Effect.map((entries) => entries.flat()),
         )
-        const lockdown = ManagedPolicy.statements(managedPolicies)
+        const networkPolicy = options?.restrictNetwork ? [new Document({ type: "document", info: new Info({
+          policies: [
+            { action: "provider.use", resource: "opencode", effect: "deny" },
+            { action: "integration.connect", resource: "*", effect: "deny" },
+            { action: "mcp.use", resource: "*", effect: "deny" },
+            { action: "plugin.use", resource: "*", effect: "deny" },
+            { action: "websearch.use", resource: "*", effect: "deny" },
+            ...["shell", "webfetch", "websearch"].map((tool) => ({
+              action: "tool.use" as const, resource: `${tool}:*`, effect: "deny" as const,
+            })),
+          ],
+        }) })] : []
+        const lockdown = ManagedPolicy.statements([...networkPolicy, ...managedPolicies])
         const integrated = yield* Effect.forEach(integrations.values(), (document) =>
           supplies(lockdown, document.integrationID, document.connection).pipe(
             Effect.map((allowed) => ConfigIntegration.result(document, allowed)),
@@ -397,6 +410,7 @@ export const layer = (options?: Options) =>
           ),
         )
         const below = [
+          ...networkPolicy,
           ...managedPolicies,
           ...integrated.map((result) => result.document),
           ...wellknownDocuments.flat(),
@@ -406,6 +420,9 @@ export const layer = (options?: Options) =>
           ...projectSupplementary,
         ]
         const above = [...content, ...managedSettings]
+        if (options?.restrictNetwork) above.push(new Document({ type: "document", info: new Info({
+          automations: false, warming: false, lsp: false, formatter: false, share: "disabled",
+        }) }))
         // Config can't read the Flag service, which reads Config, so it resolves project_overlay from everything but
         // the overlay itself.
         const overlay = FlagResolve.resolve({ entries: [...below, ...above], channel: app.channel, overrides })
