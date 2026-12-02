@@ -98,9 +98,11 @@ const layer = Layer.effect(
         if (info) return { info, variant: session.model.variant }
         return yield* new ModelUnavailableError({ providerID: session.model.providerID, modelID: session.model.id })
       }
-      const agent = (yield* agents.select(session.agent)).info?.model
-      const preferred = agent && (yield* find(agent))
-      if (preferred) return { info: preferred, variant: agent.variant }
+      if (process.env.OPENCODE_RUNE_RESTRICT_NETWORK !== "1") {
+        const agent = (yield* agents.select(session.agent)).info?.model
+        const preferred = agent && (yield* find(agent))
+        if (preferred) return { info: preferred, variant: agent.variant }
+      }
       const info = yield* resolver.fallback()
       if (info) return { info, variant: undefined }
       return yield* new ModelNotSelectedError({ sessionID: session.id })
