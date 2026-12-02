@@ -18,7 +18,7 @@ import { EffectFlock } from "@opencode/util/effect-flock"
 import { Heap } from "./heap"
 import { CpuProfile } from "./cpu-profile"
 import { ShutdownDeadline } from "./shutdown-deadline"
-import { configureRuneLocalFetch, runeRestricted } from "@opencode/core/rune-network"
+import { configureRuneLocalFetch, runeRestricted } from "@opencode/server/rune-network"
 
 configureRuneLocalFetch()
 

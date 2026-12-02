@@ -19,7 +19,7 @@ import { ServiceRegistration } from "./services/service-registration"
 import { RemoteTunnel } from "./services/remote-tunnel"
 import { WebUi } from "./services/web-ui"
 import { databasePath } from "./database-path"
-import { runeLocalOnly, runeRestricted } from "@opencode/core/rune-network"
+import { runeLocalOnly, runeRestricted } from "@opencode/server/rune-network"
 
 export type Mode = "default" | "service" | "stdio"
 
