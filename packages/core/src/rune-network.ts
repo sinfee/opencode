@@ -22,7 +22,8 @@ const allowedAPIOrigins = new Set(
     const value = entry.trim()
     if (!value) return []
     const url = httpURL(value.includes("://") ? value : `https://${value}`)
-    if (!url || url.hostname.includes("*") || url.pathname !== "/" || url.search || url.hash) return []
+    if (!url || url.hostname.includes("*") || isIP(url.hostname.replace(/^\[|\]$/g, "")) ||
+        url.pathname !== "/" || url.search || url.hash) return []
     return [url.origin]
   }),
 )
@@ -63,16 +64,16 @@ export function runeModelFetch(baseURL: string | undefined) {
 export function configureRuneLocalFetch() {
   if (!runeRestricted || directFetch) return
   const model = runeLocalOnly ? new URL(process.env.OPENCODE_RUNE_MODEL_ORIGIN ?? "") : undefined
-  if (
-    model && (
+  if (model && (
     !["http:", "https:"].includes(model.protocol) ||
     !["127.0.0.1", "[::1]"].includes(model.hostname) ||
     model.origin !== process.env.OPENCODE_RUNE_MODEL_ORIGIN
-    )
-  ) throw new Error("本地模型接口必须为回环地址。")
+  )) throw new Error("本地模型接口必须为回环地址。")
 
   delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT
   process.env.OPENCODE_DISABLE_FREE_MODELS = "1"
+  // 远程工作机器使用独立通道，不属于模型 API 域名的授权范围。
+  process.env.OPENCODE_FLAGS = [process.env.OPENCODE_FLAGS, "-machines"].filter(Boolean).join(",")
   directFetch = globalThis.fetch.bind(globalThis)
   globalThis.fetch = restrictedFetch(directFetch, (url) => model ? url.origin === model.origin : privateAddress(url.hostname))
 }
