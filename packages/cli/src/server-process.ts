@@ -19,6 +19,7 @@ import { ServiceRegistration } from "./services/service-registration"
 import { RemoteTunnel } from "./services/remote-tunnel"
 import { WebUi } from "./services/web-ui"
 import { databasePath } from "./database-path"
+import { runeLocalOnly } from "./rune-local"
 
 export type Mode = "default" | "service" | "stdio"
 
@@ -69,7 +70,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
       const foreground = options.mode === "default"
       const registrationFile = options.mode === "service" ? yield* ServiceConfig.registrationFile() : undefined
       const config = options.mode === "service" ? yield* ServiceConfig.read() : {}
-      const hostname = options.hostname ?? config.hostname ?? "127.0.0.1"
+      const hostname = runeLocalOnly ? "127.0.0.1" : options.hostname ?? config.hostname ?? "127.0.0.1"
       const port = options.port ?? config.port ?? (options.mode === "service" ? ServiceConfig.defaultPort() : undefined)
       const findIncumbent =
         registrationFile !== undefined && port !== undefined
@@ -77,7 +78,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           : undefined
       if (findIncumbent !== undefined && (yield* findIncumbent) !== undefined) return
       // Desktop can launch the service directly without injecting its saved environment.
-      Object.assign(process.env, ServiceConfig.processEnv(config.env))
+      if (!runeLocalOnly) Object.assign(process.env, ServiceConfig.processEnv(config.env))
       // Keep a package-manager or curl install replaceable while the service runs; Desktop updates its own copy.
       if (options.mode === "service" && process.platform === "win32" && RetainedImage.installed(global.home))
         yield* RetainedImage.retain(global.cache, "service")
@@ -117,9 +118,12 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           models: {
             url: process.env.OPENCODE_MODELS_URL,
             file: process.env.OPENCODE_MODELS_PATH,
-            fetch: !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
+            fetch: !runeLocalOnly && !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
           },
-          config: {
+          config: runeLocalOnly ? {
+            system: false, global: false, project: false, claude: false,
+            content: process.env.OPENCODE_CONFIG_CONTENT,
+          } : {
             directory: process.env.OPENCODE_CONFIG_DIR,
             project: !truthy(
               process.env.OPENCODE_CONFIG_PROJECT_DISABLE ?? process.env.OPENCODE_DISABLE_PROJECT_CONFIG,
