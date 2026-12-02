@@ -11,13 +11,22 @@ export function configureRuneLocalFetch() {
   ) throw new Error("本地模型接口必须为回环地址。")
 
   const fetch = globalThis.fetch.bind(globalThis)
+  const denied = () => new Response(JSON.stringify({ error: { message: "本地模型模式已拒绝该 HTTP 请求。" } }), {
+    status: 403,
+    headers: { "content-type": "application/json" },
+  })
   globalThis.fetch = (async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input)
     if (url.origin !== model.origin || url.username || url.password) {
-      throw new Error("本地模型模式已拒绝该 HTTP 请求。")
+      return denied()
     }
-    const request = new Request(input, { ...init, redirect: "error", credentials: "omit" })
+    const request = new Request(input, { ...init, redirect: "manual", credentials: "omit" })
     for (const name of ["traceparent", "tracestate", "b3", "baggage"]) request.headers.delete(name)
-    return fetch(request)
+    const response = await fetch(request)
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel()
+      return denied()
+    }
+    return response
   }) as typeof globalThis.fetch
 }
