@@ -115,10 +115,10 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           database: {
             path: databasePath(global.data),
           },
-          models: {
+          models: runeLocalOnly ? { fetch: false, snapshot: false } : {
             url: process.env.OPENCODE_MODELS_URL,
             file: process.env.OPENCODE_MODELS_PATH,
-            fetch: !runeLocalOnly && !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
+            fetch: !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
           },
           config: runeLocalOnly ? {
             system: false, global: false, project: false, claude: false,
@@ -202,7 +202,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
         }),
       )
       if (server === undefined) return
-      if (registrationFile !== undefined && config.remote !== undefined && NetAddress.isInetAddress(server.address)) {
+      if (!runeLocalOnly && registrationFile !== undefined && config.remote !== undefined && NetAddress.isInetAddress(server.address)) {
         const bound = NetAddress.formatIp(server.address.address)
         // A wildcard bind also listens on loopback, which is all the tunnel needs to reach.
         const target =
