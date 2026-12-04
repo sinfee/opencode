@@ -10,6 +10,7 @@ import { Agent } from "../../agent.js"
 import { ModelResolver } from "../../model-resolver.js"
 import { PluginHooks } from "../../plugin/hooks.js"
 import { SessionSchema } from "../schema.js"
+import { SessionStore } from "../store.js"
 
 export class ModelNotSelectedError extends Schema.TaggedError<ModelNotSelectedError>()(
   "SessionRunnerModel.ModelNotSelectedError",
@@ -84,6 +85,7 @@ const layer = Layer.effect(
     const resolver = yield* ModelResolver.Service
     const agents = yield* Agent.Service
     const hooks = yield* PluginHooks.Service
+    const store = yield* SessionStore.Service
     // Location plugins populate and filter the catalog asynchronously during layer startup.
     const select = Effect.fn("SessionRunnerModel.select")(function* (
       session: SessionSchema.Info,
@@ -98,10 +100,16 @@ const layer = Layer.effect(
         if (info) return { info, variant: session.model.variant }
         return yield* new ModelUnavailableError({ providerID: session.model.providerID, modelID: session.model.id })
       }
-      if (process.env.OPENCODE_RUNE_RESTRICT_NETWORK !== "1") {
+      if (process.env.OPENCODE_RUNE_LOCAL_ONLY !== "1") {
         const agent = (yield* agents.select(session.agent)).info?.model
         const preferred = agent && (yield* find(agent))
         if (preferred) return { info: preferred, variant: agent.variant }
+      }
+      // 普通 OpenCode 会话沿用上次实际使用的模型，避免全局默认变化影响当前会话。
+      if (process.env.OPENCODE_RUNE_RESTRICT_NETWORK !== "1") {
+        const ran = yield* store.lastModel(session.id)
+        const previous = ran && (yield* find(ran))
+        if (previous) return { info: previous, variant: ran.variant }
       }
       const info = yield* resolver.fallback()
       if (info) return { info, variant: undefined }
@@ -136,5 +144,5 @@ const layer = Layer.effect(
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [ModelResolver.node, Agent.node, PluginHooks.node],
+  deps: [ModelResolver.node, Agent.node, PluginHooks.node, SessionStore.node],
 })
