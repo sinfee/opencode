@@ -1,16 +1,19 @@
 import { describe, expect } from "bun:test"
 import { Effect, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
-import { ai, StreamEvent, Message, ToolDefinition } from "../../src/effect.js"
+import { ai, LanguageModel, StreamEvent, Message, ToolDefinition } from "../../src/effect.js"
 import { GoogleInteractions } from "../../src/protocols/google-interactions.js"
-import { Google } from "../../src/providers.js"
-import { Auth, RequestExecutor } from "../../src/route.js"
+import { Google } from "../../src/providers/google.js"
+import { Auth } from "../../src/route/auth.js"
+import { RequestExecutor } from "../../src/route/executor.js"
 import { compileRequest } from "../../src/testing.js"
 import { recordedTests } from "../recorded-test.js"
 import { weatherTool, weatherToolName } from "../recorded-scenarios.js"
 import { generateResponse } from "../lib/response.js"
 
-const model = Google.configure({ apiKey: process.env.GEMINI_API_KEY ?? "fixture" }).interactions("gemini-3.8-flash")
+const model = Google.google({ apiKey: process.env.GEMINI_API_KEY ?? "fixture" }).model("gemini-3.8-flash", {
+  api: "interactions",
+})
 const recorded = recordedTests({
   prefix: "google-interactions",
   provider: "google",
@@ -18,12 +21,16 @@ const recorded = recordedTests({
   requires: ["GEMINI_API_KEY"],
 })
 const InteractionMetadata = Schema.Struct({ interactionId: Schema.String })
-const updating = GoogleInteractions.route
-  .with({ auth: Auth.header("x-goog-api-key", process.env.GEMINI_API_KEY ?? "fixture") })
-  .model({
-    id: "gemini-4-neon",
-    capabilities: { systemUpdates: true, tools: { updates: ["add", "remove", "replace"] } },
-  })
+const updating = LanguageModel.make({
+  id: "gemini-4-neon",
+  provider: "google",
+  api: GoogleInteractions.api.with({
+    baseURL: GoogleInteractions.DEFAULT_BASE_URL,
+    auth: Auth.header("x-goog-api-key", process.env.GEMINI_API_KEY ?? "fixture"),
+    metadataKey: "google",
+  }),
+  capabilities: { systemUpdates: true, tools: { updates: ["add", "remove", "replace"] } },
+})
 const forecastTool = ToolDefinition.make({
   name: "get_forecast",
   description: "Get the weather forecast for a city.",
@@ -43,7 +50,7 @@ describe("Google Interactions recorded", () => {
           model,
           prompt: "Reply with exactly one word: hello",
           maxTokens: 2048,
-          providerOptions: { thinkingLevel: "low" },
+          native: { thinkingLevel: "low" },
         }),
       )
 
@@ -67,7 +74,7 @@ describe("Google Interactions recorded", () => {
             prompt:
               "Find the smallest positive integer that leaves remainder 1 modulo 7, 2 modulo 9, and 3 modulo 11. Explain briefly.",
             maxTokens: 4096,
-            providerOptions: { thinkingLevel: "high", thinkingSummaries: "auto" },
+            native: { thinkingLevel: "high", thinkingSummaries: "auto" },
           }),
         )
 
@@ -97,7 +104,7 @@ describe("Google Interactions recorded", () => {
           tools: [weatherTool],
           toolChoice: { type: "tool", name: weatherTool.name },
           maxTokens: 2048,
-          providerOptions: { thinkingLevel: "low", thinkingSummaries: "auto" },
+          native: { thinkingLevel: "low", thinkingSummaries: "auto" },
         })
         const first = yield* generateResponse(request)
 
@@ -116,7 +123,7 @@ describe("Google Interactions recorded", () => {
             tools: [weatherTool],
             toolChoice: "none",
             maxTokens: 2048,
-            providerOptions: { thinkingLevel: "low", thinkingSummaries: "auto" },
+            native: { thinkingLevel: "low", thinkingSummaries: "auto" },
             messages: [
               ...request.messages,
               first.message,
@@ -144,7 +151,7 @@ describe("Google Interactions recorded", () => {
           tools: [weatherTool],
           toolChoice: "required",
           maxTokens: 2048,
-          providerOptions: { thinkingLevel: "low", store: true },
+          native: { thinkingLevel: "low", store: true },
         })
         const first = yield* generateResponse(request)
         const metadata = yield* Schema.decodeUnknownEffect(InteractionMetadata)(
@@ -170,7 +177,7 @@ describe("Google Interactions recorded", () => {
               tools: [weatherTool],
               toolChoice: "none",
               maxTokens: 2048,
-              providerOptions: { thinkingLevel: "low", previousInteractionId: metadata.interactionId, store: false },
+              native: { thinkingLevel: "low", previousInteractionId: metadata.interactionId, store: false },
               messages: [
                 Message.tool({ id: call.id, name: call.name, result: { temperature: 22, condition: "sunny" } }),
               ],
@@ -190,7 +197,7 @@ describe("Google Interactions recorded", () => {
     () =>
       Effect.gen(function* () {
         const system = "Use the weather tools for weather questions. Answer concisely after receiving a result."
-        const options = { maxTokens: 2048, providerOptions: { thinkingLevel: "low" } } as const
+        const options = { maxTokens: 2048, native: { thinkingLevel: "low" } } as const
         const request = ai.request({
           model: updating,
           system,
