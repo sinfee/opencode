@@ -2866,6 +2866,7 @@ export type ConfigEntry =
           console_watches?: boolean
           model_speeds?: boolean
           full_codemode?: boolean
+          codemode_repl?: boolean
           codemode_agents?: boolean
           machines?: boolean
           home_memory?: boolean
@@ -3033,6 +3034,7 @@ export type AutomationInfo = {
   lastRunAt?: number
   lastOutcome?: AutomationOutcome
   lastOutput?: string
+  running?: boolean
   state?: JsonValue
   time: { created: number; updated: number }
 }

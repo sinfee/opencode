@@ -31,7 +31,12 @@ export const httpClient = makeGlobalNode({
     Effect.gen(function* () {
       const fetch = yield* FetchHttpClient.Fetch
       const client = yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer))
-      return HttpClient.transformResponse(client, Effect.provideService(FetchHttpClient.Fetch, fetch))
+      return HttpClient.transformResponse(client, (response) => {
+        const request = response.pipe(Effect.provideService(FetchHttpClient.Fetch, fetch))
+        return process.env.OPENCODE_RUNE_RESTRICT_NETWORK === "1"
+          ? request.pipe(Effect.provideService(HttpClient.TracerPropagationEnabled, false))
+          : request
+      })
     }),
   ),
   deps: [httpFetch],

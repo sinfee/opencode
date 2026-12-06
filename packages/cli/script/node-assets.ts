@@ -19,13 +19,13 @@ export type NodeAsset = {
   readonly source: string
 }
 
-export async function collectNodeAssets(target: NodeTarget) {
+export async function collectNodeAssets(target: NodeTarget, ripgrepPath?: string) {
   const opencodePty = await resolveOpencodePty({
     platform: target.platform,
     arch: target.arch,
     ...(target.platform === "linux" ? { libc: "glibc" as const } : {}),
   })
-  const ripgrep = await resolveRipgrep({ os: target.platform, arch: target.arch })
+  const ripgrep = ripgrepPath ? { path: ripgrepPath } : await resolveRipgrep({ os: target.platform, arch: target.arch })
   const ptyEntry = fileURLToPath(import.meta.resolve(target.nodePtyPackage))
   const ptyRoot = path.resolve(path.dirname(ptyEntry), "..")
   const assets: NodeAsset[] = [

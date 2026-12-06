@@ -201,7 +201,8 @@ export const dict = {
   "provider.custom.title": "自定义提供商",
   "provider.custom.add": "添加自定义提供商",
   "provider.custom.description":
-    "添加与 OpenAI 兼容的提供商。定义保存到全局配置文件；API 密钥与其他凭据一起保存，不写入配置文件。",
+    "选择受支持的 API 协议，添加自定义提供商。提供商定义保存到全局配置，API 密钥保存在凭据存储中。",
+  "provider.custom.field.adapter.label": "API 协议",
   "provider.custom.field.providerID.label": "提供商 ID",
   "provider.custom.field.providerID.placeholder": "myprovider",
   "provider.custom.field.providerID.description": "使用小写字母、数字、连字符或下划线",

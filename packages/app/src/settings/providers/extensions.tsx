@@ -67,13 +67,21 @@ export const SettingsExtensions: Component<{
   const location = () => (props.directory ? { directory: props.directory } : data.location.default())
   const mcp = useMcpController(() => props.directory)
 
-  // The synced lists follow mcp.status.changed, so a finished sign-in shows up without a refetch.
-  createEffect(() => {
-    if (serverSdk.connection.status() !== "connected") return
-    void data.location.mcp.server.sync(data.location.default()).catch(() => undefined)
-
-    if (props.directory) void data.location.mcp.server.sync(location()).catch(() => undefined)
+  // 状态事件仍更新共享列表。首次读取与流连接解耦，失败时沿用扩展页的重试组件。
+  const mcpLoad = createExtensionLoad({
+    key: () => props.directory,
+    task: async (directory) => {
+      await Promise.all([
+        data.location.mcp.server.sync(data.location.default()),
+        ...(directory ? [data.location.mcp.server.sync({ directory })] : []),
+      ])
+    },
   })
+  const retryMcp = () => {
+    data.location.mcp.server.invalidate(data.location.default())
+    if (props.directory) data.location.mcp.server.invalidate(location())
+    mcpLoad.retry()
+  }
 
   const mcps = createMemo(() => {
     const active = data.location.mcp.server.list(location())
@@ -224,6 +232,16 @@ export const SettingsExtensions: Component<{
                   {language.t("settings.extensions.manageConfig")}
                 </span>
               </div>
+              <Show when={mcpLoad.view().status === "loading" && !mcps().length}>
+                <p class="project-settings-extension-empty-description">{language.t("common.loading")}</p>
+              </Show>
+              <Show when={mcpLoad.view().status === "error"}>
+                <ExtensionLoadFailed
+                  message={language.t("common.requestFailed")}
+                  retry={language.t("common.retry")}
+                  onRetry={retryMcp}
+                />
+              </Show>
               <SettingsList variant="catalog">
                 <For each={mcps()}>
                   {(item) => {

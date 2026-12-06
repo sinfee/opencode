@@ -14,7 +14,7 @@ const proxyAgent = (url: string, selectedProxy: string | undefined) => {
 
 export const layer = Layer.succeed(Socket.WebSocketConstructor, (url, input) => {
   // 模型 WebSocket 不经过桌面后端的 HTTP 检查，限制模式由调用方使用受检查的 HTTP。
-  if (process.env.OPENCODE_RUNE_RESTRICT_NETWORK === "1" || process.env.OPENCODE_RUNE_LOCAL_ONLY === "1") {
+  if (process.env.OPENCODE_RUNE_LOCAL_ONLY === "1") {
     throw new Error("Rune 联网限制已关闭后端 WebSocket。")
   }
   const config = constructorOptions(input)

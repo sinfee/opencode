@@ -12,6 +12,7 @@ import { PluginInternal } from "./internal.js"
 import { PluginModule } from "./module.js"
 import { SdkPlugins } from "./sdk.js"
 import { PluginUpdate } from "./update.js"
+import { runeRestricted } from "../rune-network.js"
 import { Watcher } from "../filesystem/watcher.js"
 
 const resolve = Effect.fn("PluginSupervisor.resolve")(function* (
@@ -198,6 +199,8 @@ export const layer = Layer.effectDiscard(
         ),
       )
       packages = targets
+      // 配置可安装并启用插件，版本查询与更新由用户从扩展页主动触发。
+      if (runeRestricted) return
       yield* Effect.forEach(
         targets,
         (target) => updates.check(target).pipe(Effect.map((available) => [target, available] as const)),

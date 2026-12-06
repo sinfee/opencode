@@ -19123,6 +19123,9 @@
           "lastOutput": {
             "type": "string"
           },
+          "running": {
+            "type": "boolean"
+          },
           "state": {},
           "time": {
             "type": "object",
@@ -20393,6 +20396,9 @@
                 "type": "boolean"
               },
               "full_codemode": {
+                "type": "boolean"
+              },
+              "codemode_repl": {
                 "type": "boolean"
               },
               "codemode_agents": {

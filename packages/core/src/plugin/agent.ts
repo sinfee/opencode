@@ -3,6 +3,7 @@ export * as AgentPlugin from "./agent.js"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Effect } from "effect"
 import { Agent } from "../agent.js"
+import { runeRestricted } from "../rune-network.js"
 
 const PROMPT_EXPLORE = `You are a file search specialist. You excel at thoroughly navigating and exploring codebases.
 
@@ -93,6 +94,15 @@ export const Plugin = define({
         )
       })
 
+      // 内置代理调用网络工具时先请求授权，后续用户、项目和会话规则可以覆盖默认值。
+      if (runeRestricted) {
+        for (const id of [Agent.defaultID, Agent.ID.make("general"), Agent.ID.make("explore")]) {
+          editor.update(id, (item) => item.permissions.push(
+            { action: "webfetch", resource: "*", effect: "ask" },
+            { action: "websearch", resource: "*", effect: "ask" },
+          ))
+        }
+      }
       editor.update(Agent.ID.make("compaction"), (item) => {
         item.name = Agent.Name.make("Compaction")
         item.mode = "primary"

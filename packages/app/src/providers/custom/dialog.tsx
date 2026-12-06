@@ -4,6 +4,7 @@ import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { TextInput } from "@opencode/ui/text-input"
+import { Select } from "@opencode/ui/select"
 import { batch, createSignal, For, type JSX, onCleanup, Show } from "solid-js"
 import { createStore, produce } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -11,7 +12,14 @@ import { useServerSDK } from "@/runtime/server/client"
 import { useData } from "@/runtime/server/current"
 import { formatServerError } from "@/runtime/server/errors"
 import { showToast } from "@/shell/notifications/toast"
-import { type CustomProviderResult, type FormState, headerRow, modelRow, validateCustomProvider } from "./form"
+import {
+  customProviderAdapters,
+  type CustomProviderResult,
+  type FormState,
+  headerRow,
+  modelRow,
+  validateCustomProvider,
+} from "./form"
 import {
   customProviderBusy,
   transitionCustomProvider,
@@ -24,7 +32,7 @@ import {
 const INTEGRATION_POLL_MS = 250
 const INTEGRATION_POLL_LIMIT = 60
 
-/** 添加 OpenAI 兼容的自定义供应商：定义写入全局配置，API 密钥经凭据接口保存，不进配置文件。 */
+/** 自定义供应商写入全局配置，API 密钥由凭据接口保存。 */
 export function DialogCustomProvider(props: { directory?: string }) {
   const dialog = useDialog()
   const data = useData()
@@ -203,6 +211,16 @@ export function DialogCustomProvider(props: { directory?: string }) {
               invalid={!!form.err.name}
               onInput={(event) => setField("name", event.currentTarget.value)}
               autocomplete="off"
+            />
+          </Field>
+          <Field label={language.t("provider.custom.field.adapter.label")}>
+            <Select
+              aria-label={language.t("provider.custom.field.adapter.label")}
+              options={[...customProviderAdapters]}
+              current={customProviderAdapters.find((option) => option.id === form.adapter) ?? customProviderAdapters[0]}
+              value={(option) => option.id}
+              label={(option) => option.label}
+              onSelect={(option) => option && setForm("adapter", option.id)}
             />
           </Field>
           <Field label={language.t("provider.custom.field.baseURL.label")} error={form.err.baseURL}>

@@ -70,7 +70,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
       const foreground = options.mode === "default"
       const registrationFile = options.mode === "service" ? yield* ServiceConfig.registrationFile() : undefined
       const config = options.mode === "service" ? yield* ServiceConfig.read() : {}
-      const hostname = runeRestricted ? "127.0.0.1" : options.hostname ?? config.hostname ?? "127.0.0.1"
+      const hostname = runeLocalOnly ? "127.0.0.1" : options.hostname ?? config.hostname ?? "127.0.0.1"
       const port = options.port ?? config.port ?? (options.mode === "service" ? ServiceConfig.defaultPort() : undefined)
       const findIncumbent =
         registrationFile !== undefined && port !== undefined
@@ -78,7 +78,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           : undefined
       if (findIncumbent !== undefined && (yield* findIncumbent) !== undefined) return
       // Desktop can launch the service directly without injecting its saved environment.
-      if (!runeRestricted) Object.assign(process.env, ServiceConfig.processEnv(config.env))
+      if (!runeLocalOnly) Object.assign(process.env, ServiceConfig.processEnv(config.env))
       // Keep a package-manager or curl install replaceable while the service runs; Desktop updates its own copy.
       if (options.mode === "service" && process.platform === "win32" && RetainedImage.installed(global.home))
         yield* RetainedImage.retain(global.cache, "service")
@@ -115,10 +115,10 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           database: {
             path: databasePath(global.data),
           },
-          models: runeRestricted ? { fetch: false, snapshot: false } : {
+          models: runeLocalOnly ? { fetch: false, snapshot: false } : {
             url: process.env.OPENCODE_MODELS_URL,
             file: process.env.OPENCODE_MODELS_PATH,
-            fetch: !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
+            fetch: !runeRestricted && !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
           },
           config: runeLocalOnly ? {
             system: false, global: false, project: false, claude: false,
@@ -126,7 +126,6 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
             content: process.env.OPENCODE_CONFIG_CONTENT,
           } : {
             directory: process.env.OPENCODE_CONFIG_DIR,
-            restrictNetwork: runeRestricted,
             project: !truthy(
               process.env.OPENCODE_CONFIG_PROJECT_DISABLE ?? process.env.OPENCODE_DISABLE_PROJECT_CONFIG,
             ),
@@ -161,12 +160,19 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
               onListen: (address, shutdown) =>
                 Effect.gen(function* () {
                   if (!config.password) yield* ServiceConfig.password(password)
+                  const registrationInterval = process.env.OPENCODE_TEST_HOME
+                    ? Number(process.env.OPENCODE_SERVICE_REGISTRATION_INTERVAL_MS)
+                    : Number.NaN
                   return yield* ServiceRegistration.register({
                     address,
                     password,
                     id: instanceID,
                     file: registrationFile,
                     shutdown,
+                    checkInterval:
+                      Number.isFinite(registrationInterval) && registrationInterval > 0
+                        ? registrationInterval
+                        : undefined,
                   })
                 }),
             },
@@ -177,7 +183,10 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
         Effect.catch((error) => {
           if (findIncumbent === undefined || !addressInUse(error)) return Effect.fail(error)
           return Effect.gen(function* () {
-            const deadline = Date.now() + 15_000
+            const bindTimeout = process.env.OPENCODE_TEST_HOME
+              ? Number(process.env.OPENCODE_SERVICE_BIND_TIMEOUT_MS)
+              : Number.NaN
+            const deadline = Date.now() + (Number.isFinite(bindTimeout) && bindTimeout > 0 ? bindTimeout : 15_000)
             while (Date.now() < deadline) {
               const found = yield* findIncumbent.pipe(Effect.timeoutOption(deadline - Date.now()))
               if (Option.isSome(found) && found.value !== undefined) return
@@ -199,7 +208,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
         }),
       )
       if (server === undefined) return
-      if (!runeRestricted && registrationFile !== undefined && config.remote !== undefined && NetAddress.isInetAddress(server.address)) {
+      if (!runeLocalOnly && registrationFile !== undefined && config.remote !== undefined && NetAddress.isInetAddress(server.address)) {
         const bound = NetAddress.formatIp(server.address.address)
         // A wildcard bind also listens on loopback, which is all the tunnel needs to reach.
         const target =

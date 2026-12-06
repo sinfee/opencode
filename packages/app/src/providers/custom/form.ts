@@ -1,6 +1,19 @@
 const PROVIDER_ID = /^[a-z0-9][a-z0-9-_]*$/
 
-const OPENAI_COMPATIBLE = "aisdk:@ai-sdk/openai-compatible"
+export const customProviderAdapters = [
+  { id: "aisdk:@ai-sdk/openai-compatible", label: "OpenAI-compatible (Chat Completions)" },
+  { id: "@opencode/ai/providers/openai/chat", label: "OpenAI Chat Completions" },
+  { id: "@opencode/ai/providers/openai/responses", label: "OpenAI Responses" },
+  { id: "@opencode/ai/providers/anthropic", label: "Anthropic Messages" },
+  { id: "@opencode/ai/providers/anthropic-compatible", label: "Anthropic-compatible Messages" },
+  { id: "@opencode/ai/providers/google", label: "Google Gemini" },
+  { id: "@opencode/ai/providers/azure/chat", label: "Azure OpenAI Chat Completions" },
+  { id: "@opencode/ai/providers/azure/responses", label: "Azure OpenAI Responses" },
+  { id: "@opencode/ai/providers/openrouter", label: "OpenRouter" },
+  { id: "@opencode/ai/providers/xai", label: "xAI" },
+] as const
+
+type CustomProviderAdapter = (typeof customProviderAdapters)[number]["id"]
 
 type Translator = (key: string, vars?: Record<string, string | number | boolean>) => string
 
@@ -29,6 +42,7 @@ export type HeaderRow = {
 }
 
 export type FormState = {
+  adapter?: CustomProviderAdapter
   providerID: string
   name: string
   baseURL: string
@@ -126,7 +140,7 @@ export function validateCustomProvider(input: { form: FormState; t: Translator; 
       key,
       config: {
         name,
-        package: OPENAI_COMPATIBLE,
+        package: input.form.adapter ?? customProviderAdapters[0].id,
         ...(env ? { env: [env] } : {}),
         settings: { baseURL },
         ...(Object.keys(headerConfig).length ? { headers: headerConfig } : {}),

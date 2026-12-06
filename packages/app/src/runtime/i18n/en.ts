@@ -18,6 +18,8 @@ export const dict = {
   "automations.action.pause": "Pause",
   "automations.action.resume": "Resume",
   "automations.action.runNow": "Run now",
+  "automations.action.running": "Running…",
+  "automations.status.running": "Running",
   "automations.trigger.at": "Once, {{date}}",
   "automations.trigger.every": "Every {{interval}}",
   "automations.trigger.daily": "Every day at {{time}}",
@@ -377,7 +379,8 @@ export const dict = {
   "provider.custom.title": "Custom provider",
   "provider.custom.add": "Add custom provider",
   "provider.custom.description":
-    "Add an OpenAI-compatible provider. It is saved to your global config file; the API key is stored with your other credentials, not in the config file.",
+    "Add a provider using a supported API protocol. The provider definition is saved in global settings and the API key is stored with your credentials.",
+  "provider.custom.field.adapter.label": "API protocol",
   "provider.custom.field.providerID.label": "Provider ID",
   "provider.custom.field.providerID.placeholder": "myprovider",
   "provider.custom.field.providerID.description": "Lowercase letters, numbers, hyphens, or underscores",

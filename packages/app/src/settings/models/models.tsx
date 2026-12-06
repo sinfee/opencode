@@ -30,6 +30,7 @@ import { SettingsRow } from "@/settings/row"
 import { SettingsServerDataScope } from "@/settings/server-scope"
 import { ProviderModelSections } from "@/providers/models/provider-group"
 import { DialogSelectModel } from "@/providers/models/select-dialog"
+import { DialogCustomProvider } from "@/providers/custom/dialog"
 import { LocationProvider } from "@/workspaces/location"
 import { SettingsSearchEmpty } from "@/settings/search-empty"
 import { SettingsSearchField } from "@/settings/search-field"
@@ -265,6 +266,14 @@ export const SettingsModels: Component<{
           }}
           placeholder={language.t("dialog.model.search.placeholder")}
         />
+        <Button
+          class="self-start"
+          variant="ghost-muted"
+          icon="plus-small"
+          onClick={() => void dialog.show(() => <DialogCustomProvider directory={props.directory} />)}
+        >
+          {language.t("provider.custom.add")}
+        </Button>
       </div>
 
       <div
