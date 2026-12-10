@@ -124,7 +124,7 @@ async function localFile(item: MediaItem, localServer: boolean) {
   if (item.path && (await stat(item.path).then((info) => info.isFile(), () => false))) return item.path
   const uri = item.uri.startsWith("file:") ? item.uri : item.source
   const file = localServer && uri ? filePath(uri) : undefined
-  return file && (await Bun.file(file).exists()) ? file : undefined
+  return file && (await stat(file).then((info) => info.isFile(), () => false)) ? file : undefined
 }
 
 // Another host's file has no path on a POSIX terminal.
