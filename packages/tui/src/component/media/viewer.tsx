@@ -17,6 +17,7 @@ import { useTheme } from "../../context/theme"
 import { useDialog } from "../../ui/dialog"
 import { usePathActions } from "../../ui/working-directory-actions"
 import { Locale } from "../../util/locale"
+import { statSync } from "node:fs"
 import path from "node:path"
 import { isPlayableVideo, mediaName, mediaPath, type MediaItem } from "./model"
 import { Control, createTransport, TransportControls } from "./seek-bar"
@@ -326,7 +327,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
   const infoRows = () => {
     const item = current()
     const area = layout()
-    const bytes = item.path ? Bun.file(item.path).size : 0
+    const bytes = item.path ? (statSync(item.path, { throwIfNoEntry: false })?.size ?? 0) : 0
     const rows = [
       ["Name", Locale.truncateMiddle(mediaName(item), 40)],
       ["Type", item.mime || item.kind],

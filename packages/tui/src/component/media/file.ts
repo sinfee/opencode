@@ -1,5 +1,6 @@
 import { isFileNotFoundError, mediaHashFromUri, type LocationRef } from "@opencode/client"
-import { mkdir, readdir, rename, rm, stat, utimes } from "node:fs/promises"
+import { createHash } from "node:crypto"
+import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { locationPath, MEDIA_EXTENSIONS, mediaMime, pathFlavor, type MediaItem } from "./model"
@@ -19,7 +20,7 @@ export function createMediaFiles(directory: string, limits = MEDIA_FILE_LIMITS) 
       inflight.get(file) ??
       (async () => {
         await pruned
-        if (await Bun.file(file).exists()) {
+        if (await stat(file).then((info) => info.isFile(), () => false)) {
           // A hit is a use, which pruning goes by.
           const now = new Date()
           await utimes(file, now, now).catch(() => {})
@@ -28,7 +29,7 @@ export function createMediaFiles(directory: string, limits = MEDIA_FILE_LIMITS) 
         const content = await bytes()
         const temporary = `${file}.${crypto.randomUUID()}.tmp`
         await mkdir(directory, { recursive: true })
-        await Bun.write(temporary, content)
+        await writeFile(temporary, content)
         await rename(temporary, file).catch((error) => rm(temporary, { force: true }).then(() => Promise.reject(error)))
         return file
       })().finally(() => inflight.delete(file))
@@ -39,7 +40,7 @@ export function createMediaFiles(directory: string, limits = MEDIA_FILE_LIMITS) 
   return {
     ensure,
     write: (bytes: Uint8Array, extension: string) =>
-      ensure(new Bun.CryptoHasher("sha256").update(bytes).digest("hex"), extension, () => Promise.resolve(bytes)),
+      ensure(createHash("sha256").update(bytes).digest("hex"), extension, () => Promise.resolve(bytes)),
   }
 }
 
@@ -120,7 +121,7 @@ export async function resolveImageSource(item: MediaItem, sources: MediaSources)
 
 // A draft's path, or the file a sent attachment was read from, may be gone while its uri still holds the bytes.
 async function localFile(item: MediaItem, localServer: boolean) {
-  if (item.path && (await Bun.file(item.path).exists())) return item.path
+  if (item.path && (await stat(item.path).then((info) => info.isFile(), () => false))) return item.path
   const uri = item.uri.startsWith("file:") ? item.uri : item.source
   const file = localServer && uri ? filePath(uri) : undefined
   return file && (await Bun.file(file).exists()) ? file : undefined

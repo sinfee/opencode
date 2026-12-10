@@ -1,3 +1,4 @@
+import { FSUtil } from "@opencode/util/fs-util"
 import { open, stat } from "node:fs/promises"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -119,7 +120,7 @@ export async function readKeptAttachments<T extends KeptFile>(
       if (!file.path) return name
       const content = await readFileBounded(file.path, MAX_LOCAL_ATTACHMENT_BYTES).catch(() => undefined)
       if (!content) return name
-      const type = Bun.file(file.path).type
+      const type = FSUtil.mimeType(file.path)
       const mime = /^(video|image)\//.test(type) ? type : `video/${path.extname(file.path).slice(1).toLowerCase()}`
       return { ...file, uri: `data:${mime};base64,${content.toString("base64")}` }
     }),
@@ -147,7 +148,7 @@ export function promptFilesForServer<T extends KeptFile>(
 /** The local path of a `file://` uri whose extension names a video of any type. */
 export function videoFilePath(uri: string) {
   const file = decodeFileURL(uri, process.platform)
-  return file && Bun.file(file).type.startsWith("video/") ? file : undefined
+  return file && FSUtil.mimeType(file).startsWith("video/") ? file : undefined
 }
 
 const mimeTypes: Record<string, string> = {

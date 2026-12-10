@@ -77,6 +77,7 @@ import {
   resolvePastedAttachments,
 } from "./local-attachment"
 import { useMedia } from "../../context/media"
+import { FSUtil } from "@opencode/util/fs-util"
 import { mediaKind, mediaMime, type MediaItem } from "../media/model"
 import { keepMediaItems, MediaStrip } from "../media/strip"
 import { locationKey, useData } from "../../context/data"
@@ -914,7 +915,7 @@ export function Prompt(props: PromptProps) {
   // content, so the bytes go to the files of that path in whatever prompt the composer holds once they are read.
   function readKeptImages(prompt: PromptInfo) {
     const images = (prompt.files ?? []).filter(
-      (file) => file.uri.startsWith("file:") && file.path && Bun.file(file.path).type.startsWith("image/"),
+      (file) => file.uri.startsWith("file:") && file.path && FSUtil.mimeType(file.path).startsWith("image/"),
     )
     if (images.length === 0) return
     void readKeptAttachments(images, true, undefined).then((read) => {
