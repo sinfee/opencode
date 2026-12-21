@@ -153,7 +153,7 @@ fn open_url_impl(tx: &mut rune::Tx, url: &str) -> bool {
         return true;
     }
     #[cfg(windows)]
-    if legacy_windows() && url.split_once(':').is_some_and(|(scheme, _)| {
+    if use_external_chrome() && url.split_once(':').is_some_and(|(scheme, _)| {
         scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
     }) {
         return open_bundled_browser(url);
@@ -185,14 +185,38 @@ pub fn legacy_windows() -> bool {
 }
 
 #[cfg(windows)]
+pub fn use_external_chrome() -> bool {
+    legacy_windows() || (option_env!("OPENCODE_RUNE_BUILD_CHANNEL") == Some("win7-compact")
+        && std::env::current_exe().is_ok_and(|exe| exe.with_file_name("use-chrome.flag").is_file()))
+}
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn missing_chrome() {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn MessageBoxW(owner: *mut core::ffi::c_void, text: *const u16, title: *const u16, flags: u32) -> i32;
+    }
+    let message: Vec<u16> = "未找到平级浏览器。请在 OpenCode 目录旁放置完整的 chrome 目录，确保其中包含兼容本系统的 chrome.exe。".encode_utf16().chain([0]).collect();
+    let title: Vec<u16> = "OpenCode Thk".encode_utf16().chain([0]).collect();
+    // 对话框同步使用两个以空字符结束的 UTF-16 字符串，不传递链接或登录参数。
+    unsafe { MessageBoxW(core::ptr::null_mut(), message.as_ptr(), title.as_ptr(), 0x30); }
+}
+
+#[cfg(windows)]
 fn open_bundled_browser(url: &str) -> bool {
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
 
     let Ok(exe) = std::env::current_exe() else { return false };
     let Some(root) = exe.parent() else { return false };
+    if !root.parent().is_some_and(|dir| dir.join("chrome").join("chrome.exe").is_file()) {
+        missing_chrome();
+        return false;
+    }
     let runtime = root.join("resources").join("win7");
-    Command::new(runtime.join("node").join("node.exe"))
+    let node = if legacy_windows() { runtime.join("node") } else { runtime.join("app").join("modern-node") };
+    Command::new(node.join("node.exe"))
         .arg(runtime.join("browser").join("launch.cjs"))
         .arg(url)
         .env("NODE_SKIP_PLATFORM_CHECK", "1")

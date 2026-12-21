@@ -308,8 +308,8 @@ mod native {
                 return true;
             }
             #[cfg(windows)]
-            if harness_log::legacy_windows() {
-                // Win7 链接改用随包 Chromium，内置 CEF 需要单独验收。
+            if harness_log::use_external_chrome() {
+                // 使用平级浏览器时不启动内置 CEF。
                 return true;
             }
             !self.use_mock_browser() && matches!(
