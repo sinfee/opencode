@@ -2,13 +2,11 @@ import { Model } from "@opencode/schema/model"
 import { Provider } from "./provider.js"
 import type { DeepMutable } from "./schema.js"
 import { Context, Effect, Layer, Schema, Stream } from "effect"
-import { and, desc, isNotNull, isNull } from "drizzle-orm"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Bus } from "./bus.js"
 import { State } from "./state.js"
 import { Location } from "./location.js"
 import { Database } from "./database/database.js"
-import { SessionTable } from "./session/sql.js"
 import { freeze } from "immer"
 import { AISDKNative } from "./aisdk-native.js"
 
@@ -47,6 +45,12 @@ export const Cost = Model.Cost
 
 export const Type = Model.Type
 export type Type = Model.Type
+
+export const RealtimeAuth = Model.RealtimeAuth
+export type RealtimeAuth = Model.RealtimeAuth
+
+export const Realtime = Model.Realtime
+export type Realtime = Model.Realtime
 
 export const Ref = Model.Ref
 export type Ref = typeof Ref.Type
@@ -140,7 +144,6 @@ const layer = Layer.effect(
     const providers = yield* Provider.Service
     const bus = yield* Bus.Service
     const location = yield* Location.Service
-    const { db } = yield* Database.Service
     const disableFree = ["1", "true"].includes(process.env.OPENCODE_DISABLE_FREE_MODELS?.toLowerCase() ?? "")
     let input: Provider.Snapshot | undefined
     const state: State.Interface<Data, Editor> = State.create<Data, Editor>({
@@ -359,20 +362,7 @@ const layer = Layer.effect(
           return model?.enabled ? model : undefined
         }
         const configured = enabled(value.data.defaultModel)
-        if (configured || process.env.OPENCODE_RUNE_RESTRICT_NETWORK === "1") return configured
-        // Without a configured default, follow the last unarchived top-level Session, across all projects.
-        const recent = yield* db
-          .select({ model: SessionTable.model })
-          .from(SessionTable)
-          .where(and(isNull(SessionTable.parent_id), isNull(SessionTable.time_archived), isNotNull(SessionTable.model)))
-          .orderBy(desc(SessionTable.time_updated))
-          .limit(1)
-          .get()
-          .pipe(Effect.orDie)
-        return (
-          enabled(recent?.model ? { providerID: recent.model.providerID, modelID: recent.model.id } : undefined) ??
-          value.available.find(supportsText)
-        )
+        return configured
       }),
       small: Effect.fn("Model.small")(function* (providerID) {
         const value = yield* read()
@@ -419,6 +409,14 @@ export function supportsText(model: Pick<Info, "capabilities">) {
     (model.capabilities.input.length === 0 || model.capabilities.input.some((item) => item.startsWith("text"))) &&
     (model.capabilities.output.length === 0 || model.capabilities.output.some((item) => item.startsWith("text")))
   )
+}
+
+export function supportsAudio(model: Pick<Info, "capabilities">) {
+  return model.capabilities.input.some((item) => item.startsWith("audio"))
+}
+
+export function supportsImage(model: Pick<Info, "capabilities">) {
+  return model.capabilities.input.some((item) => item.startsWith("image"))
 }
 
 export function compatibility(input: unknown): Compatibility | undefined {

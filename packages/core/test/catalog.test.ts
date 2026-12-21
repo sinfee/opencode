@@ -1,5 +1,4 @@
 import { describe, expect } from "bun:test"
-import { LanguageModel } from "@opencode/ai/effect"
 import { ChatCompletions } from "@opencode/ai/apis"
 import { Effect, Fiber, Layer, Ref, Stream } from "effect"
 import { Integration } from "@opencode/core/integration"
@@ -21,6 +20,7 @@ import { Money } from "@opencode/schema/money"
 import { withEnv } from "./fixture/env"
 import { location } from "./fixture/location"
 import { testEffect } from "./lib/effect"
+import { languageModel } from "../../ai/test/lib/model"
 
 function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error("Expected value")
@@ -67,7 +67,7 @@ describe("Provider and Model", () => {
             {
               loadAISDK: () =>
                 Effect.succeed(
-                  LanguageModel.make({
+                  languageModel({
                     id: modelID,
                     provider: providerID,
                     api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
@@ -104,6 +104,39 @@ describe("Provider and Model", () => {
       yield* providers.transform((editor) => editor.update(Provider.ID.make("test"), () => {}))
 
       expect((yield* Fiber.join(updated)).length).toBe(1)
+    }),
+  )
+
+  it.effect("names a provider without a name of its own after the integration sharing its ID", () =>
+    Effect.gen(function* () {
+      const providers = yield* Provider.Service
+      const integrations = yield* Integration.Service
+      yield* integrations.transform((editor) => {
+        editor.update(Integration.ID.make("gateway"), (integration) => {
+          integration.name = "Gateway"
+        })
+        editor.update(Integration.ID.make("named"), (integration) => {
+          integration.name = "Integration name"
+        })
+      })
+      yield* providers.transform((editor) => {
+        for (const id of ["gateway", "named", "grouped"])
+          editor.update(Provider.ID.make(id), (provider) => {
+            provider.activation = "enabled"
+          })
+        editor.update(Provider.ID.make("named"), (provider) => {
+          provider.name = "Own name"
+        })
+        // Connecting through another integration doesn't make that integration's name its own.
+        editor.update(Provider.ID.make("grouped"), (provider) => {
+          provider.integrationID = Integration.ID.make("gateway")
+        })
+      })
+
+      expect(
+        Object.fromEntries((yield* providers.available()).map((provider) => [provider.id, provider.name])),
+      ).toEqual({ gateway: "Gateway", named: "Own name", grouped: "grouped" })
+      expect((yield* providers.get(Provider.ID.make("gateway")))?.name).toBe("gateway")
     }),
   )
 
@@ -523,7 +556,7 @@ describe("Provider and Model", () => {
     }),
   )
 
-  it.effect("falls back to newest available model when no default is configured", () =>
+  it.effect("未配置默认模型时不自动选择最新模型", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
@@ -548,11 +581,11 @@ describe("Provider and Model", () => {
         })
       })
 
-      expect((yield* models.default())?.id).toMatch("new")
+      expect(yield* models.default()).toBeUndefined()
     }),
   )
 
-  it.effect("defaults to big-pickle when only free OpenCode models are available", () =>
+  it.effect("只有免费模型时也必须显式选择", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
@@ -572,11 +605,11 @@ describe("Provider and Model", () => {
         Model.ID.make("muse-spark-1.3-contributor-free"),
         Model.ID.make("new-free"),
       ])
-      expect((yield* models.default())?.id).toBe(Model.ID.make("big-pickle"))
+      expect(yield* models.default()).toBeUndefined()
     }),
   )
 
-  it.effect("keeps the newest default when a paid model is available", () =>
+  it.effect("有付费模型时也不隐式指定默认模型", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
@@ -597,7 +630,7 @@ describe("Provider and Model", () => {
         })
       })
 
-      expect((yield* models.default())?.id).toBe(Model.ID.make("paid"))
+      expect(yield* models.default()).toBeUndefined()
     }),
   )
 
@@ -626,7 +659,7 @@ describe("Provider and Model", () => {
 
       configured = false
       yield* models.reload()
-      expect((yield* models.default())?.id).toBe(newest)
+      expect(yield* models.default()).toBeUndefined()
     }),
   )
 
@@ -648,14 +681,11 @@ describe("Provider and Model", () => {
       })
       yield* models.transform((editor) => editor.default.set(disabledProvider, disabledModel))
 
-      expect(yield* models.default()).toMatchObject({
-        providerID: enabledProvider,
-        id: fallbackModel,
-      })
+      expect(yield* models.default()).toBeUndefined()
     }),
   )
 
-  it.effect("defaults to the latest top-level session's model unless configured or unavailable", () =>
+  it.effect("不继承其他会话的模型，保留显式默认值", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
@@ -695,10 +725,10 @@ describe("Provider and Model", () => {
       yield* session("ses_root", 10, "test/middle")
       // A subagent session is newer but never picks the default.
       yield* session("ses_child", 20, "test/old", "ses_root")
-      expect((yield* models.default())?.id).toBe(Model.ID.make("middle"))
+      expect(yield* models.default()).toBeUndefined()
 
       yield* session("ses_unavailable", 30, "removed/model")
-      expect((yield* models.default())?.id).toBe(Model.ID.make("new"))
+      expect(yield* models.default()).toBeUndefined()
 
       yield* models.transform((editor) => editor.default.set(providerID, Model.ID.make("old")))
       expect((yield* models.default())?.id).toBe(Model.ID.make("old"))

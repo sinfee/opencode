@@ -17,6 +17,7 @@ import {
   type ScrollbackWriter,
 } from "@opentui/core"
 import { isFallbackTitle } from "@opencode/util/session-title-fallback"
+import { createSignal } from "solid-js"
 import { setTerminalTitle } from "../util/renderer"
 import { monoSnapshot } from "./mono"
 import { entrySplash, exitSplash } from "./splash"
@@ -180,14 +181,10 @@ export async function createRuntimeLifecycle(input: LifecycleInput): Promise<Lif
     consoleMode: "disabled",
     clearOnShutdown: false,
   })
-  if (process.env.OPENCODE_LEGACY_WINDOWS === "1") {
-    // 自定义输出流不再自动订阅 SIGWINCH，显式转发尺寸变化并在销毁时解除监听。
-    const resize = () => renderer.resize(process.stdout.columns, process.stdout.rows)
-    process.stdout.on("resize", resize)
-    renderer.once(CliRenderEvents.DESTROY, () => process.stdout.off("resize", resize))
-  }
   if (mono) renderer.on(CliRenderEvents.EXTERNAL_OUTPUT, monoSnapshot)
+  const [session, setSession] = createSignal({ id: input.sessionID, title: input.sessionTitle })
   const setTitle = (title?: string) => {
+    setSession({ id: input.getSessionID?.() ?? input.sessionID, title })
     if (input.host.platform !== "linux") return
     if (!title || isFallbackTitle(title)) return setTerminalTitle(renderer, "OpenCode")
     setTerminalTitle(renderer, `OC | ${title.length > 40 ? title.slice(0, 37) + "…" : title}`)
@@ -225,6 +222,7 @@ export async function createRuntimeLifecycle(input: LifecycleInput): Promise<Lif
   let detachSigintListener: (() => void) | undefined
 
   const footer = new RunFooter(renderer, {
+    session,
     directory: input.getDirectory,
     findFiles: input.findFiles,
     agents: input.agents,

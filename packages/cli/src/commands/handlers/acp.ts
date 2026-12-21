@@ -32,7 +32,7 @@ export default Runtime.handler(
       ),
       Effect.provide(FetchHttpClient.layer),
     )
-    const connection = yield* ACP.connect(client, ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin)))
+    const connection = yield* ACP.connect(client, ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin) as unknown as Parameters<typeof ndJsonStream>[1]))
     const failure = yield* Effect.raceFirst(
       Effect.promise(() => connection.closed).pipe(
         Effect.map(() =>

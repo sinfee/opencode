@@ -59,6 +59,7 @@ export const Plugin = define({
       const denied: string[] = []
       for (const record of providers.list()) {
         const provider =
+          ["opencode", "opencode-go"].includes(record.provider.id) ||
           ManagedPolicy.decision(statements, "provider.use", record.provider.id) === "deny" ||
           integrationDenied(
             statements,

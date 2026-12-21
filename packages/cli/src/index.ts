@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import "./thk-policy.js"
 
 import { ensurePluginRuntime } from "@opencode/plugin/runtime"
 import { NodeRuntime, NodeServices } from "@effect/platform-node"

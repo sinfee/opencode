@@ -1,4 +1,4 @@
-// 桌面默认限制后台外联，只有专用本地入口改写全局 HTTP。
+// 普通模式不改写全局 HTTP。仅显式启用回环策略时检查目标及跳转。
 export const runeLocalOnly = process.env.OPENCODE_RUNE_LOCAL_ONLY === "1"
 export const runeRestricted = runeLocalOnly || process.env.OPENCODE_RUNE_RESTRICT_NETWORK === "1"
 
@@ -15,10 +15,11 @@ const denied = () => new Response(JSON.stringify({ error: { message: "Rune 联�
 })
 
 function restrictedFetch(fetch: typeof globalThis.fetch, permits: (url: URL) => boolean): typeof globalThis.fetch {
-  return async (input, init) => {
+  const guarded = async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const url = httpURL(input instanceof Request ? input.url : String(input))
     if (!url || !permits(url)) return denied()
-    const request = new Request(input, { ...init, redirect: "manual", credentials: "omit" })
+    const options = { ...init, redirect: "manual", credentials: "omit" } as const
+    const request = input instanceof Request ? new Request(input, options) : new Request(String(input), options)
     for (const name of ["traceparent", "tracestate", "b3", "baggage"]) request.headers.delete(name)
     const response = await fetch(request)
     if (response.status >= 300 && response.status < 400) {
@@ -27,6 +28,12 @@ function restrictedFetch(fetch: typeof globalThis.fetch, permits: (url: URL) => 
     }
     return response
   }
+  return Object.assign(guarded, {
+    preconnect(input: string | URL) {
+      const url = httpURL(String(input))
+      if (url && permits(url)) fetch.preconnect?.(url)
+    },
+  })
 }
 
 export function configureRuneLocalFetch() {
